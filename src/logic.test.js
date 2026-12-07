@@ -100,6 +100,12 @@ test('rejects a duplicate pick', () => {
   assert.equal(enrolledDuplicate.ok, false)
   assert.match(enrolledDuplicate.message, /already enrolled/i)
 
+  // The current section is disabled in the UI, but the rule must hold even if
+  // a caller dispatches PICK directly.
+  const sameSection = pickSection(afterFirstPick, 'maya cruz', 'open')
+  assert.equal(sameSection.ok, false)
+  assert.match(sameSection.message, /already enrolled/i)
+
   const afterWaitlist = pickSection(
     makeSections(),
     'Maya Cruz',
@@ -122,19 +128,29 @@ test('rejects an empty or whitespace-only name', () => {
   }
 })
 
-test('treats names case-insensitively while storing the trimmed input', () => {
+test('normalizes spacing and matches names case-insensitively', () => {
   const picked = pickSection(
     makeSections(),
-    '  Ana Cruz  ',
+    '  Ana   Cruz  ',
     'open',
   ).sections
 
   assert.equal(picked[0].enrolled[1], 'Ana Cruz')
-  assert.equal(findStudent(picked, '  aNa cRuZ ').status, 'enrolled')
+  assert.equal(findStudent(picked, '  aNa \t cRuZ ').status, 'enrolled')
 
   const left = leaveSection(picked, 'ANA CRUZ')
   assert.equal(left.ok, true)
   assert.equal(findStudent(left.sections, 'Ana Cruz'), null)
+})
+
+test('rejects a name longer than the input limit', () => {
+  const sections = makeSections()
+
+  const result = pickSection(sections, 'x'.repeat(61), 'open')
+
+  assert.equal(result.ok, false)
+  assert.match(result.message, /60 characters/)
+  assert.deepEqual(result.sections, sections)
 })
 
 test('leaving an enrolled seat promotes the first person on the waitlist', () => {
@@ -157,6 +173,72 @@ test('leaving an enrolled seat promotes the first person on the waitlist', () =>
 
   // Promotion happens on a copy, not on the fixture itself.
   assert.equal(sections[1].waitlist.length, 2)
+})
+
+test('leaving a waitlist shifts the people behind up without inventing a seat', () => {
+  const sections = makeSections()
+
+  const result = leaveSection(sections, 'First In Line')
+
+  assert.equal(result.ok, true)
+  assert.equal(findStudent(result.sections, 'First In Line'), null)
+  assert.deepEqual(findStudent(result.sections, 'Second In Line'), {
+    sectionId: 'full',
+    status: 'waitlisted',
+    position: 1,
+  })
+  assert.equal(
+    findStudent(result.sections, 'Occupied Seat').status,
+    'enrolled',
+  )
+  assert.equal(sections[1].waitlist.length, 2)
+})
+
+test('changes from a full section to an open one and promotes the queue', () => {
+  const result = changeSection(makeSections(), 'Occupied Seat', 'other-open')
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(findStudent(result.sections, 'Occupied Seat'), {
+    sectionId: 'other-open',
+    status: 'enrolled',
+    position: null,
+  })
+  assert.deepEqual(findStudent(result.sections, 'First In Line'), {
+    sectionId: 'full',
+    status: 'enrolled',
+    position: null,
+  })
+  assert.deepEqual(findStudent(result.sections, 'Second In Line'), {
+    sectionId: 'full',
+    status: 'waitlisted',
+    position: 1,
+  })
+  assert.match(result.message, /previous spot was released/)
+  assert.match(result.message, /First In Line was promoted/)
+})
+
+test('changes an enrolled student into a full section waitlist', () => {
+  const picked = pickSection(
+    makeSections(),
+    'Maya Cruz',
+    'open',
+  ).sections
+
+  const result = changeSection(picked, 'Maya Cruz', 'full')
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(findStudent(result.sections, 'Maya Cruz'), {
+    sectionId: 'full',
+    status: 'waitlisted',
+    position: 3,
+  })
+  assert.deepEqual(findStudent(result.sections, 'Existing Student'), {
+    sectionId: 'open',
+    status: 'enrolled',
+    position: null,
+  })
+  assert.match(result.message, /waitlist for Mabini at position 3/)
+  assert.match(result.message, /previous spot was released/)
 })
 
 test('changes to an open section and rejects changing to the same section', () => {

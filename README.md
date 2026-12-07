@@ -1,220 +1,242 @@
 # Section Picker
 
-A Vite + React + Tailwind app for browsing school sections, enrolling in one,
-or joining its waitlist. It has a student view, a registrar view, and no backend:
-sections and the current name persist in `localStorage`.
+A small, self-contained demo of the section-picking step in a school
+enrollment flow. Students compare class sections, claim one seat, or join a
+waitlist when a section is full. A registrar view shows rosters and ordered
+waitlists.
 
-- Live URL: <https://assessmentproject-silk.vercel.app>
-- GitHub: <https://github.com/pilingdev/prototype>
-- Data: `src/data/sections.json`
-- Rules: `src/logic.js`
-- State: `src/store.jsx`
-- UI: `src/App.jsx` and `src/components/`
-- Tests: `src/logic.test.js`
+- **Live demo:** <https://assessmentproject-silk.vercel.app> _(replace if the deployment URL changes)_
+- **Source:** <https://github.com/pilingdev/prototype>
 
-## Run it
+All sections, advisers, rooms, schedules, and student names are fictional.
 
-```bash
-npm install
-npm run dev
-```
+## What it is and who it is for
 
-Open the local URL printed by Vite (normally <http://localhost:5173>).
+This is for incoming students choosing a class section and for the registrar's
+office that needs to see who is enrolled and who is waiting. It was built as a
+three-hour hiring assessment, so it favors readable rules, clear status
+messages, and a complete student/registrar flow over production integrations.
 
-```bash
-npm test        # plain Node, no test library
-npm run build   # production build in dist/
-npm run preview # inspect the production build locally
-```
+The app has two views:
 
-## Setup used (from an empty folder)
+- **Student** — enter a name, compare sections, pick one, join a waitlist, see
+  your current spot, leave it, or change sections.
+- **Registrar** — see every section's capacity, enrolled students, and ordered
+  waitlist; reset the demo to its original fake data.
 
-```bash
-npm create vite@latest section-picker -- --template react
-cd section-picker
-npm install
-npm install -D tailwindcss @tailwindcss/vite
-npm run dev
-```
+## Features
 
-Tailwind v4 needs the official Vite integration package. That was added with
-permission; no other runtime packages were added beyond React, Vite, and
-Tailwind.
+- Section cards with grade level, adviser, room, weekly schedule, capacity,
+  seats left, and waitlist length.
+- Three seat states: seats open, almost full (1–3 left), and full.
+- Pick a seat when one is open; join the back of the queue when it is full.
+- One spot per student. Names are matched case-insensitively and surrounding or
+  repeated whitespace is normalized.
+- Automatic promotion: leaving an enrolled seat moves the first waitlisted
+  student into it and shifts everyone else up.
+- Section changes: move from a full section to an open one, or from an open
+  section to a full section's waitlist. The old spot is always released, and a
+  failed change rolls back cleanly.
+- "My status" panel with enrolled/waitlisted state, queue position, and a leave
+  action.
+- Editing the name while holding a spot shows a reminder naming the spot that is
+  still saved, so a typo does not look like lost data.
+- Friendly empty states for no name, no pick, empty rosters, and empty queues.
+- Success/error banner that can be dismissed or clears itself after 4.5 seconds.
+- Responsive 1 / 2 / 3-column layout with touch-friendly controls; no horizontal
+  scrolling at phone width.
+- Accessible labels, descriptive button names, visible keyboard focus rings, and
+  an `aria-live` status banner.
+- Demo data and the current name persist in `localStorage`, with a safe fallback
+  to the seed data if storage is missing, blocked, or corrupted.
 
-### Tailwind configuration
+## Tech stack
 
-`vite.config.js`:
-
-```js
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-})
-```
-
-`src/index.css`:
-
-```css
-@import "tailwindcss";
-```
-
-No `tailwind.config.js` and no PostCSS file are needed with Tailwind v4.
-
-## Seed data
-
-Five fake sections live in `src/data/sections.json`.
-
-| Section   | Grade | Capacity | Enrolled | Waitlist | Seats left |
-| --------- | ----: | -------: | -------: | -------: | ---------: |
-| Sampaguita | 7    | 20       | 16       | 0        | 4          |
-| Rizal      | 7    | 20       | 19       | 0        | **1**      |
-| Mabini     | 8    | 18       | 18       | **2**    | **0**      |
-| Del Pilar  | 9    | 22       | 17       | 0        | 5          |
-| Bonifacio  | 10   | 24       | 21       | 0        | 3          |
-
-Mabini is already full and shows the waitlist path. Rizal has exactly one seat
-left. Advisers, rooms, students, and schedules are invented.
-
-## Rules and logic
-
-`src/logic.js` has no React imports, does not mutate its inputs, and every action
-returns:
-
-```js
-{ sections, ok, message }
-```
-
-| Function | Behavior |
+| Layer | Choice |
 | --- | --- |
-| `findStudent(sections, name)` | Returns `{ sectionId, status, position }` or `null`. `position` is the 1-based waitlist position and is `null` for an enrolled student. |
-| `pickSection(sections, name, sectionId)` | Enrolls if there is a seat; otherwise appends to the waitlist. Rejects an existing spot anywhere. |
-| `leaveSection(sections, name)` | Removes an enrolled or waitlisted spot. If an enrolled seat is freed, the first waitlisted student is promoted automatically. |
-| `changeSection(sections, name, newSectionId)` | Leaves, then picks. If the new pick fails, the original sections are returned untouched, including any waitlist promotion made during the attempt. |
+| UI | React 19 (JavaScript) |
+| Build | Vite 8 |
+| Styling | Tailwind CSS 4 through `@tailwindcss/vite` |
+| State | `useReducer` + React Context |
+| Persistence | Browser `localStorage` |
+| Tests | Plain Node test script (`node src/logic.test.js`) |
+| Hosting | Vercel |
 
-Names are trimmed and compared case-insensitively. New names are stored trimmed
-as typed. Empty or whitespace-only names are rejected. Seat counts are always
-derived as `capacity - enrolled.length`; they are never stored separately.
+There is no backend, database, login, or router. No runtime dependencies were
+added beyond React; Tailwind and Vite are development/build tools.
+
+## How the waitlist and promotion logic works
+
+### Seats
+
+A section has a fixed `capacity` and an `enrolled` array. Seats left is always
+calculated:
+
+```text
+seats left = capacity - enrolled.length
+```
+
+The count is never stored separately, so it cannot drift out of sync with the
+list.
+
+### One spot per student
+
+A student is identified by their name for this demo. Names are trimmed,
+repeated whitespace is collapsed, and comparisons ignore capitalization. A
+student may hold only one spot across all sections, either enrolled or
+waitlisted. Trying to pick while already holding a spot is rejected; the UI
+offers an explicit change action instead.
+
+### Changing the active name
+
+The name field is the demo's identity switch, not a separate profile setting. It
+updates live so you can type another student's name and see that student's
+status. Spots are saved against the normalized name, not against a hidden
+session, so switching back to the old spelling restores the same spot.
+
+If you edit the name while it holds a spot, a reminder under the input names the
+spot that is still saved. That is deliberate: it makes the switch visible and
+reassures you that an accidental keypress did not delete a pick. A production
+version would use an authenticated student ID instead of a name.
+
+### Waitlist and positions
+
+When a student picks a section with an open seat, they join `enrolled`. When the
+section is full, they are appended to `waitlist`. Queue positions are derived
+from array order, so the first person in the array is position 1. Nobody's
+position is stored as a separate number.
+
+Example with a 20-seat section:
+
+1. 19 students are enrolled. Maya picks it and fills the last seat.
+2. Nina picks it and joins the waitlist at position 1.
+3. Marco picks it and joins at position 2.
+4. Maya leaves. Nina is promoted automatically into the open seat, and Marco
+   moves up to position 1.
+
+Only the first waitlisted student is promoted. Leaving a waitlist spot does not
+open a seat; it simply removes that person and shifts the people behind them up
+one position.
+
+### Changing sections
+
+A change is a leave followed by a pick. The old seat is released first, which
+may promote the first person on that section's waitlist. If the destination is
+open, the student is enrolled there. If it is full, the student joins the back
+of its waitlist; the button says **Change to waitlist** so the trade-off is
+visible.
+
+If the new choice fails (for example, the section no longer exists), the
+original section data is returned untouched, so the student keeps their old
+spot and any promotion made during the attempt is undone.
+
+### Reset
+
+**Reset demo data** restores a fresh copy of the seed JSON, clears the current
+name, and shows a success message. The confirmation is an inline two-button
+step rather than a browser `confirm()` dialog.
+
+## How to run locally
+
+Use a current Node LTS release (Vite 8 requires Node 20.19+ or 22.12+).
+
+```bash
+git clone https://github.com/pilingdev/prototype.git
+cd prototype
+npm install
+npm run dev
+```
+
+Open the URL Vite prints, normally <http://localhost:5173>.
+
+```bash
+npm test        # run the business-rule tests with plain Node
+npm run build   # create the production build in dist/
+npm run preview # serve the production build locally
+```
+
+The test suite covers picking a seat, joining a full waitlist, duplicate picks,
+blank and overlong names, whitespace/case normalization, leaving an enrolled
+spot with promotion, leaving a waitlist, both directions of a section change, a
+rejected same-section change, and rollback after a failed change.
+
+### Try the main flow (about two minutes)
+
+1. Open the Registrar view, click **Reset demo data**, then **Yes, reset**.
+2. In Student, type `Maya Cruz` and pick Sampaguita. It should go from 4 to 3
+   seats left.
+3. Type `Marco Lim` and pick Rizal. It should become full at 0 of 20 seats.
+4. Type `Nina Reyes`; Rizal offers **Join waitlist**. Join at position 1.
+5. Type `Marco Lim` again and click **Leave section**. The banner should say
+   Nina was promoted.
+6. Type `Nina Reyes`; she is now enrolled in Rizal. Click **Change to this
+   section** on Bonifacio, then reload. Her name and new section should persist.
+7. Reset again from the Registrar view to restore the seed data.
+
+The banner clears after 4.5 seconds or when **Dismiss** is clicked.
+
+## Project structure
+
+```text
+src/
+  data/sections.json   fake seed sections
+  logic.js             pure business rules, no React or storage
+  logic.test.js        plain Node tests for those rules
+  store.jsx            useReducer, Context, validation, localStorage
+  App.jsx              header, name input, view toggle, banner, layout
+  components/
+    SectionCard.jsx    section details and context-aware action
+    MyStatus.jsx       current enrolled/waitlisted state and leave action
+    Registrar.jsx      rosters, waitlists, totals, confirmed reset
+```
+
+`logic.js` never mutates its arguments. Every action returns
+`{ sections, ok, message }`, which keeps the rules testable and lets the reducer
+decide what to do with the result.
 
 ## State and persistence
 
-`src/store.jsx` wraps the app in a Context backed by `useReducer`.
+`StoreProvider` lazily reads `section-picker:state` before the first render.
 
-- `PICK`, `LEAVE`, and `CHANGE` call the matching pure function in `logic.js`
-  and copy its `{ sections, ok, message }` result into state.
-- `RESET` restores a deep copy of the seed JSON.
-- `SET_NAME` updates the current identity; `CLEAR_MESSAGE` dismisses a toast.
-- An effect saves `{ sections, studentName }` under
-  `section-picker:state` after every relevant change.
-- On startup, the reducer reads that key. Missing JSON, blocked storage, a bad
-  parse, or the wrong shape falls back to the seed data. All storage access is
-  inside `try/catch`.
+- Missing data, blocked storage, invalid JSON, duplicate IDs, duplicate normalized
+  names, over-capacity sections, or a queue attached to a section with open
+  seats all fall back to the seed.
+- All reads and writes are inside `try/catch`.
+- A failed write leaves the current session usable; only refresh persistence is
+  lost.
+- An effect saves `{ sections, studentName }` after relevant changes.
+- `RESET` uses a deep copy of the imported seed so the module object cannot be
+  mutated by later actions.
 
-The `lastMessage` object is `{ type: "success" | "error", text }`. The App shows
-it in the inline banner and clears it after 4.5 seconds or when dismissed.
+## Known limits
 
-## UI
+- **No backend or login.** This is a browser demo, not a real enrollment system.
+- **Picks are local to one browser.** Students on other devices or browsers do
+  not see each other's picks, and there is no real-time synchronization.
+- **The name is the identity.** Two real students with the same name would be
+  treated as one person. There is no student ID or admissions record link.
+- **Clearing site data removes changes.** Reset restores the fake seed; there is
+  no server-side history or undo.
+- **Sections and capacity are fixed** in `src/data/sections.json`. The registrar
+  view can inspect and reset, but not edit sections or capacity.
+- **No schedule conflict checking** across a full class load. The app displays
+  each section's schedule, but there is no grade filter or overlap warning.
+- **No email, SMS, or automatic expiry** for waitlist offers.
+- **Not production-ready:** no authentication, authorization, audit trail,
+  privacy controls, rate limiting, or protection from someone editing their own
+  browser storage. Stored state is validated against invariants, but it is still
+  local demo data.
 
-- `SectionCard` derives seats left, queue length, button labels, and a
-  plenty/almost-full/full visual state from the section and current identity.
-- `MyStatus` shows the current student's enrolled or waitlisted state, including
-  the 1-based queue position, plus a leave action.
-- `Registrar` shows capacity, enrolled students, and ordered waitlists for every
-  section. Reset uses an inline confirmation before dispatching `RESET`.
-- Student cards use a 1 / 2 / 3 column responsive grid. Controls are at least
-  44px tall for touch use.
+## AI tools used
 
-## Tests
+> **TODO — fill this in honestly before submitting.** The assessment asks which
+> AI tools were used and what they were used for. Replace the placeholders below
+> with your actual tools and tasks; do not claim work you cannot explain.
 
-```bash
-npm test
-```
+| Tool | What I used it for |
+| --- | --- |
+| _[tool name]_ | _[e.g. drafting components, reviewing edge cases, writing tests]_ |
+| _[tool name]_ | _[e.g. README structure, accessibility review]_ |
 
-The eight test groups cover picking a seat, joining a full waitlist, duplicate
-picks, blank names, case-insensitive identity, leave-and-promote, a successful
-change (plus rejecting the same section), and rollback after a failed change.
-
-## Manual test script
-
-Start from a clean demo (Registrar -> Reset demo data -> Yes, reset), then:
-
-1. **Pick:** type `Maya Cruz`, open Student, and click **Pick this section** on
-   Sampaguita. It should show **Enrolled in Sampaguita**, change from 4 to 3 of
-   20 seats left, and display a success banner.
-2. **Fill a section:** change the name to `Marco Lim` and click Rizal's **Pick
-   this section**. Its last seat is taken, so it becomes full.
-3. **Join a waitlist:** change the name to `Nina Reyes`. Rizal now offers **Join
-   waitlist**; click it. The status should say **Waitlisted in Rizal** at position
-   1, and the card should show one student waiting.
-4. **Leave and promote:** change the name back to `Marco Lim` and click **Leave
-   section**. The banner should say Nina was promoted. Change the name to `Nina
-   Reyes`; she should now be enrolled in Rizal.
-5. **Change sections:** with Nina active, click **Change to this section** on
-   Bonifacio. She should move to Bonifacio and Rizal should get its empty seat
-   back.
-6. **Refresh:** reload the page. Nina's name, her Bonifacio enrollment, and all
-   seat counts should still be there.
-7. **Reset:** open Registrar, click **Reset demo data**, then **Yes, reset**.
-   The name clears, the student view shows **Not picked yet**, Rizal has one
-   seat, and Mabini is full with Quinn and Rhea on its waitlist.
-
-The success/error banner disappears after 4.5 seconds or via **Dismiss**.
-
-## Push to GitHub
-
-The repository in this workspace already has an `origin`. To publish a fresh
-copy, first create a new **public** repository at
-<https://github.com/new> (do not add a README), then run:
-
-```bash
-git init
-git add .
-git commit -m "Build Section Picker setup and core logic"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/section-picker.git
-git push -u origin main
-```
-
-If `origin` already exists, replace the remote instead:
-
-```bash
-git remote set-url origin https://github.com/YOUR-USERNAME/section-picker.git
-git push -u origin main
-```
-
-Confirm the repository is public under **Settings -> General -> Danger Zone ->
-Change repository visibility**.
-
-## Deploy on Vercel
-
-### Recommended: connect the GitHub repo
-
-1. Push the public repo to GitHub.
-2. Open <https://vercel.com/new> and import the repository.
-3. Vercel detects **Vite**. Confirm:
-   - Build command: `npm run build`
-   - Output directory: `dist`
-   - Install command: `npm install`
-4. Click **Deploy**. Every push to `main` becomes a new production deployment.
-
-### CLI option
-
-```bash
-npm install -g vercel
-vercel login
-vercel --prod --yes
-```
-
-The CLI deploy above produced the live URL at the top of this file. CLI deploys
-do not set up push-to-deploy by themselves. To attach GitHub auto-deploys, connect
-your GitHub account under Vercel **Account Settings -> Authentication -> Login
-Connections**, then run:
-
-```bash
-vercel git connect https://github.com/YOUR-USERNAME/section-picker.git
-```
-
-No environment variables or secrets are needed. `.vercel/` is ignored because it
-contains local project-link metadata that should not be committed.
+I reviewed the final code, ran the tests and manual flows, and can explain every
+part of the implementation.

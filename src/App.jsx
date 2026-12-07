@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import MyStatus from './components/MyStatus.jsx'
 import Registrar from './components/Registrar.jsx'
 import SectionCard from './components/SectionCard.jsx'
+import { MAX_NAME_LENGTH, findStudent, normalizeName } from './logic.js'
 import { useStore } from './store.jsx'
 
 const MESSAGE_TIMEOUT_MS = 4500
@@ -15,6 +16,9 @@ function App() {
     dispatch,
   } = useStore()
   const [activeView, setActiveView] = useState('student')
+  // The name field is also the demo's "who am I" switch. This reminder keeps a
+  // spot from looking lost after an accidental edit; the data was never gone.
+  const [savedSpot, setSavedSpot] = useState(null)
 
   // Messages are temporary feedback. The cleanup prevents an old timer from
   // clearing a newer message if actions happen quickly.
@@ -28,6 +32,38 @@ function App() {
     return () => window.clearTimeout(timeoutId)
   }, [lastMessage, dispatch])
 
+  useEffect(() => {
+    if (!savedSpot) return
+
+    const savedSpotStillExists =
+      findStudent(sections, savedSpot.name)?.sectionId === savedSpot.sectionId
+
+    // Hide the reminder once this browser is viewing a spot again, or once the
+    // remembered spot has been left, changed, or removed by a reset.
+    if (findStudent(sections, studentName) || !savedSpotStillExists) {
+      setSavedSpot(null)
+    }
+  }, [sections, savedSpot, studentName])
+
+  function handleNameChange(nextName) {
+    const currentSpot = findStudent(sections, studentName)
+    const nextSpot = findStudent(sections, nextName)
+
+    if (currentSpot && !nextSpot) {
+      const currentSection = sections.find(
+        (section) => section.id === currentSpot.sectionId,
+      )
+
+      setSavedSpot({
+        name: normalizeName(studentName),
+        sectionId: currentSpot.sectionId,
+        sectionName: currentSection?.name ?? 'another section',
+      })
+    }
+
+    setStudentName(nextName)
+  }
+
   const isError = lastMessage?.type === 'error'
 
   return (
@@ -35,7 +71,10 @@ function App() {
       <header className="border-b border-stone-200/80 bg-stone-50/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-950 text-sm font-black text-amber-300">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-950 text-sm font-black text-amber-300"
+            >
               SP
             </span>
             <div>
@@ -82,18 +121,61 @@ function App() {
                 id="student-name"
                 type="text"
                 value={studentName}
-                onChange={(event) => setStudentName(event.target.value)}
+                onChange={(event) => handleNameChange(event.target.value)}
+                onBlur={() => {
+                  const normalizedName = normalizeName(studentName)
+                  if (normalizedName !== studentName) {
+                    setStudentName(normalizedName)
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') event.currentTarget.blur()
+                }}
+                maxLength={MAX_NAME_LENGTH}
                 placeholder="e.g. Maya Cruz"
                 autoComplete="name"
-                className="mt-2 h-12 w-full rounded-xl border border-stone-300 bg-stone-50 px-4 text-base font-medium text-stone-900 transition-colors placeholder:text-stone-400 focus:border-emerald-700 focus:bg-white focus:ring-2 focus:ring-emerald-700/20 focus:outline-none"
+                aria-describedby={
+                  savedSpot
+                    ? 'student-name-help saved-spot-note'
+                    : 'student-name-help'
+                }
+                aria-invalid={
+                  isError && studentName.trim().length === 0
+                    ? true
+                    : undefined
+                }
+                className="mt-2 h-12 w-full rounded-xl border border-stone-300 bg-stone-50 px-4 text-base font-medium text-stone-900 transition-colors placeholder:text-stone-500 focus:border-emerald-700 focus:bg-white focus:ring-2 focus:ring-emerald-700/20 focus:outline-none"
               />
-              <p className="mt-2 text-xs leading-5 text-stone-500">
-                Your pick follows this name. Change it to simulate another
-                student.
+              <p
+                id="student-name-help"
+                className="mt-2 text-xs leading-5 text-stone-500"
+              >
+                Your pick is saved under this name. Change it to switch to
+                another student; changing back restores the original pick.
               </p>
+              {savedSpot && (
+                <div
+                  id="saved-spot-note"
+                  role="status"
+                  className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200 text-[11px] font-black text-amber-900"
+                  >
+                    i
+                  </span>
+                  <p className="min-w-0 break-words">
+                    <span className="font-bold">{savedSpot.name}</span> still
+                    holds a spot in{' '}
+                    <span className="font-bold">{savedSpot.sectionName}</span>.
+                    Type that name again to switch back.
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div>
+            <div className="lg:self-start">
               <p className="text-[11px] font-bold tracking-[0.16em] text-stone-500 uppercase">
                 View
               </p>
@@ -140,7 +222,7 @@ function App() {
                   : 'border-emerald-200 bg-emerald-50 text-emerald-900'
               }`}
             >
-              <div className="flex items-start gap-2.5">
+              <div className="flex min-w-0 items-start gap-2.5">
                 <span
                   aria-hidden="true"
                   className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black ${
@@ -151,12 +233,13 @@ function App() {
                 >
                   {isError ? '!' : '✓'}
                 </span>
-                <p className="text-sm font-medium leading-5">
+                <p className="min-w-0 break-words text-sm font-medium leading-5">
                   {lastMessage.text}
                 </p>
               </div>
               <button
                 type="button"
+                aria-label="Dismiss notification"
                 onClick={() => dispatch({ type: 'CLEAR_MESSAGE' })}
                 className={`min-h-11 shrink-0 self-end rounded-lg px-3 py-2 text-xs font-bold underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none sm:self-auto ${
                   isError

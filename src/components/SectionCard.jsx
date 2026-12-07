@@ -83,7 +83,12 @@ function getAction(spot, sectionId, isFull) {
   }
 
   if (spot) {
-    return { type: 'change', label: 'Change to this section' }
+    return {
+      type: 'change',
+      // Be explicit that a full destination is a one-way move from a seat to
+      // the back of its queue, not another guaranteed enrollment.
+      label: isFull ? 'Change to waitlist' : 'Change to this section',
+    }
   }
 
   if (isFull) {
@@ -124,6 +129,7 @@ export default function SectionCard({ section }) {
 
   return (
     <article
+      aria-labelledby={`section-${section.id}-title`}
       className={`flex h-full flex-col rounded-3xl border bg-white p-5 shadow-sm transition-shadow hover:shadow-md ${seatStyle.border}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -133,12 +139,18 @@ export default function SectionCard({ section }) {
         <span
           className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase ${seatStyle.badge}`}
         >
-          <span className={`h-1.5 w-1.5 rounded-full ${seatStyle.dot}`} />
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 rounded-full ${seatStyle.dot}`}
+          />
           {seatStyle.label}
         </span>
       </div>
 
-      <h3 className="mt-3 text-2xl font-bold tracking-tight text-emerald-950">
+      <h3
+        id={`section-${section.id}-title`}
+        className="mt-3 text-2xl font-bold tracking-tight text-emerald-950"
+      >
         {section.name}
       </h3>
 
@@ -199,7 +211,10 @@ export default function SectionCard({ section }) {
           )}
         </div>
 
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-100">
+        <div
+          aria-hidden="true"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-100"
+        >
           <div
             className={`h-full rounded-full ${seatStyle.bar}`}
             style={{ width: `${occupiedPercent}%` }}
@@ -210,6 +225,7 @@ export default function SectionCard({ section }) {
           type="button"
           onClick={handleAction}
           disabled={action.type === 'current'}
+          aria-label={`${action.label}, ${section.name}`}
           className={`mt-4 flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold transition-colors focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 focus-visible:outline-none ${BUTTON_STYLES[action.type]}`}
         >
           {action.label}

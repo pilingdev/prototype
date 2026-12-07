@@ -10,17 +10,21 @@
 
 export const ENROLLED = 'enrolled'
 export const WAITLISTED = 'waitlisted'
+export const MAX_NAME_LENGTH = 60
 
 /**
- * Names are matched without surrounding spaces and without case. Returning the
- * trimmed form also gives us the exact value we should store for a new pick.
+ * Names are the demo's only identity, so they need one predictable form.
+ * Trim the ends and collapse repeated whitespace (including tabs/newlines),
+ * but keep the student's capitalization for display.
  */
-function cleanName(name) {
-  return typeof name === 'string' ? name.trim() : ''
+export function normalizeName(name) {
+  return typeof name === 'string'
+    ? name.trim().replace(/\s+/g, ' ')
+    : ''
 }
 
 function sameStudent(a, b) {
-  return cleanName(a).toLowerCase() === cleanName(b).toLowerCase()
+  return normalizeName(a).toLowerCase() === normalizeName(b).toLowerCase()
 }
 
 /**
@@ -57,7 +61,7 @@ export function seatsLeft(section) {
  * @returns {{ sectionId: string, status: 'enrolled'|'waitlisted', position: number|null } | null}
  */
 export function findStudent(sections, name) {
-  const wantedName = cleanName(name)
+  const wantedName = normalizeName(name)
   if (!wantedName) return null
 
   for (const section of sections) {
@@ -86,9 +90,15 @@ export function findStudent(sections, name) {
  * A student may only hold one spot, so an existing spot anywhere is rejected.
  */
 export function pickSection(sections, name, sectionId) {
-  const studentName = cleanName(name)
+  const studentName = normalizeName(name)
   if (!studentName) {
     return rejected(sections, 'Please enter your name.')
+  }
+  if (studentName.length > MAX_NAME_LENGTH) {
+    return rejected(
+      sections,
+      `Please use ${MAX_NAME_LENGTH} characters or fewer for the name.`,
+    )
   }
 
   const sectionIndex = sections.findIndex((section) => section.id === sectionId)
@@ -135,7 +145,7 @@ export function pickSection(sections, name, sectionId) {
  * one automatically because queue positions are derived from array order.
  */
 export function leaveSection(sections, name) {
-  const studentName = cleanName(name)
+  const studentName = normalizeName(name)
   if (!studentName) {
     return rejected(sections, 'Please enter your name.')
   }
@@ -190,7 +200,7 @@ export function leaveSection(sections, name) {
  * no spot and a waitlist promotion made during the attempt is undone too.
  */
 export function changeSection(sections, name, newSectionId) {
-  const studentName = cleanName(name)
+  const studentName = normalizeName(name)
   if (!studentName) {
     return rejected(sections, 'Please enter your name.')
   }
@@ -207,6 +217,14 @@ export function changeSection(sections, name, newSectionId) {
     return rejected(sections, 'You are already in that section.')
   }
 
+  const currentSection = sections.find(
+    (section) => section.id === currentSpot.sectionId,
+  )
+  const promotedName =
+    currentSpot.status === ENROLLED && currentSection.waitlist.length > 0
+      ? currentSection.waitlist[0]
+      : null
+
   // Both helpers are pure and copy their input, so this is a safe transaction.
   const left = leaveSection(sections, studentName)
   if (!left.ok) return left
@@ -216,9 +234,15 @@ export function changeSection(sections, name, newSectionId) {
     return rejected(sections, `${picked.message} Your original spot was kept.`)
   }
 
+  const promotionMessage = promotedName
+    ? ` ${promotedName} was promoted from the waitlist.`
+    : ''
+
   return {
     sections: picked.sections,
     ok: true,
-    message: `Section changed. ${picked.message}`,
+    // Say explicitly that the old seat is gone. A full destination puts the
+    // student on a waitlist, so this is not always a like-for-like swap.
+    message: `${picked.message} Your previous spot was released.${promotionMessage}`,
   }
 }

@@ -48,7 +48,7 @@ export default function MyStatus() {
       />
 
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="max-w-2xl">
+        <div className="min-w-0 max-w-2xl">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[11px] font-bold tracking-[0.18em] text-amber-300 uppercase">
               My status
@@ -66,12 +66,17 @@ export default function MyStatus() {
           >
             {heading}
           </h2>
-          <p className="mt-2 text-sm leading-6 text-emerald-100">{detail}</p>
+          <p className="mt-2 break-words text-sm leading-6 text-emerald-100">
+            {detail}
+          </p>
         </div>
 
         {hasSpot && (
           <button
             type="button"
+            aria-label={`${
+              isEnrolled ? 'Leave section' : 'Leave waitlist'
+            }, ${currentSection.name}`}
             onClick={() => dispatch({ type: 'LEAVE' })}
             className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/5 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300 focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-950 focus-visible:outline-none"
           >

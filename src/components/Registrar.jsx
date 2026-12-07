@@ -1,10 +1,24 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { seatsLeft } from '../logic.js'
 import { useStore } from '../store.jsx'
 
 export default function Registrar() {
   const { sections, dispatch } = useStore()
   const [confirmingReset, setConfirmingReset] = useState(false)
+  const resetButtonRef = useRef(null)
+  const confirmButtonRef = useRef(null)
+  const hasOpenedConfirmation = useRef(false)
+
+  // The first reset button unmounts when confirmation opens. Move focus to the
+  // safe confirmation button, then back to the reset button if it is cancelled.
+  useEffect(() => {
+    if (confirmingReset) {
+      hasOpenedConfirmation.current = true
+      confirmButtonRef.current?.focus()
+    } else if (hasOpenedConfirmation.current) {
+      resetButtonRef.current?.focus()
+    }
+  }, [confirmingReset])
 
   const totalEnrolled = sections.reduce(
     (total, section) => total + section.enrolled.length,
@@ -52,6 +66,7 @@ export default function Registrar() {
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
+                  ref={confirmButtonRef}
                   type="button"
                   onClick={resetDemo}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-rose-800 focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2 focus-visible:outline-none"
@@ -69,6 +84,7 @@ export default function Registrar() {
             </div>
           ) : (
             <button
+              ref={resetButtonRef}
               type="button"
               onClick={() => setConfirmingReset(true)}
               className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:ring-2 focus-visible:ring-rose-700 focus-visible:ring-offset-2 focus-visible:outline-none lg:w-auto"
@@ -87,6 +103,7 @@ export default function Registrar() {
           return (
             <article
               key={section.id}
+              aria-labelledby={`registrar-${section.id}-title`}
               className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm"
             >
               <header className="flex flex-col gap-4 border-b border-stone-100 p-5 sm:flex-row sm:items-start sm:justify-between">
@@ -94,7 +111,10 @@ export default function Registrar() {
                   <p className="text-[11px] font-bold tracking-[0.16em] text-stone-500 uppercase">
                     Grade {section.gradeLevel}
                   </p>
-                  <h3 className="mt-1 text-xl font-bold tracking-tight text-emerald-950">
+                  <h3
+                    id={`registrar-${section.id}-title`}
+                    className="mt-1 text-xl font-bold tracking-tight text-emerald-950"
+                  >
                     {section.name}
                   </h3>
                   <p className="mt-1 text-xs text-stone-500">
