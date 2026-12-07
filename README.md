@@ -1,13 +1,15 @@
 # Section Picker
 
 A Vite + React + Tailwind app for browsing school sections, enrolling in one,
-or joining its waitlist. This checkpoint contains the deployment setup, fake
-seed data, and the pure business logic. The full UI comes next.
+or joining its waitlist. It has a student view, a registrar view, and no backend:
+sections and the current name persist in `localStorage`.
 
 - Live URL: <https://assessmentproject-silk.vercel.app>
 - GitHub: <https://github.com/pilingdev/prototype>
 - Data: `src/data/sections.json`
 - Rules: `src/logic.js`
+- State: `src/store.jsx`
+- UI: `src/App.jsx` and `src/components/`
 - Tests: `src/logic.test.js`
 
 ## Run it
@@ -96,6 +98,34 @@ Names are trimmed and compared case-insensitively. New names are stored trimmed
 as typed. Empty or whitespace-only names are rejected. Seat counts are always
 derived as `capacity - enrolled.length`; they are never stored separately.
 
+## State and persistence
+
+`src/store.jsx` wraps the app in a Context backed by `useReducer`.
+
+- `PICK`, `LEAVE`, and `CHANGE` call the matching pure function in `logic.js`
+  and copy its `{ sections, ok, message }` result into state.
+- `RESET` restores a deep copy of the seed JSON.
+- `SET_NAME` updates the current identity; `CLEAR_MESSAGE` dismisses a toast.
+- An effect saves `{ sections, studentName }` under
+  `section-picker:state` after every relevant change.
+- On startup, the reducer reads that key. Missing JSON, blocked storage, a bad
+  parse, or the wrong shape falls back to the seed data. All storage access is
+  inside `try/catch`.
+
+The `lastMessage` object is `{ type: "success" | "error", text }`. The App shows
+it in the inline banner and clears it after 4.5 seconds or when dismissed.
+
+## UI
+
+- `SectionCard` derives seats left, queue length, button labels, and a
+  plenty/almost-full/full visual state from the section and current identity.
+- `MyStatus` shows the current student's enrolled or waitlisted state, including
+  the 1-based queue position, plus a leave action.
+- `Registrar` shows capacity, enrolled students, and ordered waitlists for every
+  section. Reset uses an inline confirmation before dispatching `RESET`.
+- Student cards use a 1 / 2 / 3 column responsive grid. Controls are at least
+  44px tall for touch use.
+
 ## Tests
 
 ```bash
@@ -105,6 +135,32 @@ npm test
 The eight test groups cover picking a seat, joining a full waitlist, duplicate
 picks, blank names, case-insensitive identity, leave-and-promote, a successful
 change (plus rejecting the same section), and rollback after a failed change.
+
+## Manual test script
+
+Start from a clean demo (Registrar -> Reset demo data -> Yes, reset), then:
+
+1. **Pick:** type `Maya Cruz`, open Student, and click **Pick this section** on
+   Sampaguita. It should show **Enrolled in Sampaguita**, change from 4 to 3 of
+   20 seats left, and display a success banner.
+2. **Fill a section:** change the name to `Marco Lim` and click Rizal's **Pick
+   this section**. Its last seat is taken, so it becomes full.
+3. **Join a waitlist:** change the name to `Nina Reyes`. Rizal now offers **Join
+   waitlist**; click it. The status should say **Waitlisted in Rizal** at position
+   1, and the card should show one student waiting.
+4. **Leave and promote:** change the name back to `Marco Lim` and click **Leave
+   section**. The banner should say Nina was promoted. Change the name to `Nina
+   Reyes`; she should now be enrolled in Rizal.
+5. **Change sections:** with Nina active, click **Change to this section** on
+   Bonifacio. She should move to Bonifacio and Rizal should get its empty seat
+   back.
+6. **Refresh:** reload the page. Nina's name, her Bonifacio enrollment, and all
+   seat counts should still be there.
+7. **Reset:** open Registrar, click **Reset demo data**, then **Yes, reset**.
+   The name clears, the student view shows **Not picked yet**, Rizal has one
+   seat, and Mabini is full with Quinn and Rhea on its waitlist.
+
+The success/error banner disappears after 4.5 seconds or via **Dismiss**.
 
 ## Push to GitHub
 
