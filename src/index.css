@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* Tailwind's preflight resets margins and typography. The app layout lives
+   entirely in JSX class names so there is only one styling system to learn. */
