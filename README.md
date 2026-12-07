@@ -147,7 +147,7 @@ npm install
 npm run dev
 ```
 
-Open the URL Vite prints, normally <http://localhost:5173>.
+Open the local URL printed by Vite (usually port 5173).
 
 ```bash
 npm test        # run the business-rule tests with plain Node
