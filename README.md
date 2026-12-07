@@ -227,6 +227,17 @@ decide what to do with the result.
   browser storage. Stored state is validated against invariants, but it is still
   local demo data.
 
+## What I would build next
+
+First, I would add a backend and database so every student sees the same seats
+in real time, instead of storing picks in one browser. Students would sign in
+with accounts linked to admissions records, so names and enrollment details are
+trustworthy. When a waitlisted student reached the front, the system would send
+an email or SMS so they do not miss the opening. I would also build a registrar
+dashboard for creating sections, changing capacity, and managing rosters without
+editing code. Finally, I would check a student's full class load for schedule
+conflicts before confirming a section, so two classes cannot overlap.
+
 ## AI tools used
 
 > **TODO — fill this in honestly before submitting.** The assessment asks which
