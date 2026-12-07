@@ -5,6 +5,7 @@ or joining its waitlist. This checkpoint contains the deployment setup, fake
 seed data, and the pure business logic. The full UI comes next.
 
 - Live URL: <https://assessmentproject-silk.vercel.app>
+- GitHub: <https://github.com/pilingdev/prototype>
 - Data: `src/data/sections.json`
 - Rules: `src/logic.js`
 - Tests: `src/logic.test.js`
@@ -101,9 +102,9 @@ derived as `capacity - enrolled.length`; they are never stored separately.
 npm test
 ```
 
-The eight checks cover picking a seat, joining a full waitlist, duplicate picks,
-blank names, case-insensitive identity, leave-and-promote, a successful change,
-rejecting a change to the same section, and rollback after a failed change.
+The eight test groups cover picking a seat, joining a full waitlist, duplicate
+picks, blank names, case-insensitive identity, leave-and-promote, a successful
+change (plus rejecting the same section), and rollback after a failed change.
 
 ## Push to GitHub
 
@@ -150,9 +151,10 @@ vercel login
 vercel --prod --yes
 ```
 
-The CLI deploy above produced the live URL at the top of this file. To attach
-GitHub auto-deploys afterward, connect your GitHub account under Vercel **Account
-Settings -> Authentication -> Login Connections**, then run:
+The CLI deploy above produced the live URL at the top of this file. CLI deploys
+do not set up push-to-deploy by themselves. To attach GitHub auto-deploys, connect
+your GitHub account under Vercel **Account Settings -> Authentication -> Login
+Connections**, then run:
 
 ```bash
 vercel git connect https://github.com/YOUR-USERNAME/section-picker.git
