@@ -155,6 +155,9 @@ npm run build   # create the production build in dist/
 npm run preview # serve the production build locally
 ```
 
+The live demo is a static Vercel deployment. Use `npm run build`, publish
+`dist`, and set no environment variables.
+
 The test suite covers picking a seat, joining a full waitlist, duplicate picks,
 blank and overlong names, whitespace/case normalization, leaving an enrolled
 spot with promotion, leaving a waitlist, both directions of a section change, a
