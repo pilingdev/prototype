@@ -243,14 +243,11 @@ conflicts before confirming a section, so two classes cannot overlap.
 
 ## AI tools used
 
-> **TODO — fill this in honestly before submitting.** The assessment asks which
-> AI tools were used and what they were used for. Replace the placeholders below
-> with your actual tools and tasks; do not claim work you cannot explain.
-
 | Tool | What I used it for |
 | --- | --- |
-| _[tool name]_ | _[e.g. drafting components, reviewing edge cases, writing tests]_ |
-| _[tool name]_ | _[e.g. README structure, accessibility review]_ |
+| DeepSeek (Flash V4.1) | Main programming assistant: generated the code, tests, and README from my prompts, and reviewed edge cases |
+| Claude (Sonnet 5.5) | Planning and scoping the project, writing the build prompts, and troubleshooting git and Vercel deployment |
+| Antigravity IDE | Code editor and terminal |
 
 I reviewed the final code, ran the tests and manual flows, and can explain every
 part of the implementation.
